@@ -1,0 +1,39 @@
+### A2 un user namespace
+id
+unshare --user id
+### A2b con un mapa de usuarios
+unshare --user --map-root-user id
+### D2 el encierro
+unshare --user cat /proc/self/attr/current
+sudo dmesg | grep 'apparmor="DENIED"' | grep sys_admin | tail -n 1
+### D3 ponerse el perfil de podman
+aa-exec -p podman -- cat /proc/self/attr/current
+sudo aa-exec -p podman -- cat /proc/self/attr/current
+### D3b el apilamiento
+sudo dmesg | grep 'converted to stacking' | tail -n 1
+aa-exec -p podman -- unshare --user --map-root-user id
+### D3c podman si puede
+podman unshare id
+podman unshare cat /proc/self/attr/current
+### D4 las etiquetas del arbol de podman
+ps -u "$USER" -o pid,ppid,label,comm
+### E1 reproducirlo
+podman rm -f keep solo
+### E1b que quedo
+podman ps -a
+### E2 el reproductor minimo
+podman unshare --rootless-netns true; echo "exit: $?"
+### E3 quedo pasta colgado
+pgrep -a pasta
+### E4 quien puede cerrar a pasta
+podman run -d --name keep --network labnet docker.io/library/alpine:3.20 sleep 600
+P=$(pgrep -f rootless-netns-conn)
+cat /proc/$P/attr/current; echo
+### E4b como podman, aunque seas root
+sudo aa-exec -p podman -- kill -TERM $P
+kill -0 $P && echo "pasta sigue vivo"
+### E4c como vos, sin perfil
+kill -TERM $P
+sleep 1; kill -0 $P 2>/dev/null || echo "pasta terminó"
+### E4d y ahora podman
+podman rm -f -t 0 keep; echo "exit: $?"

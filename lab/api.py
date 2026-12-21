@@ -1,6 +1,6 @@
 """Small read-only queries to Launchpad and GitLab for the lab.
 
-usage: api.py series | bug | tasks | team NAME | gitlab-mrs TERM | gitlab-issues TERM
+usage: api.py series | bug [N] | tasks [N] | messages N COUNT | team NAME | gitlab-mrs TERM | gitlab-issues TERM
 """
 import json
 import sys
@@ -24,13 +24,22 @@ if cmd == "series":
     cur = get(f"{LP}/ubuntu/current_series")
     print("current_series:", cur["name"], cur["version"], cur["status"])
 elif cmd == "bug":
-    b = get(f"{LP}/bugs/2154379")
+    n = sys.argv[2] if len(sys.argv) > 2 else "2154379"
+    b = get(f"{LP}/bugs/{n}")
     for k in ("title", "date_created", "date_last_updated", "tags", "heat", "message_count",
               "users_affected_count", "information_type"):
         print(f"{k}: {b.get(k)}")
 elif cmd == "tasks":
-    for t in get(f"{LP}/bugs/2154379/bug_tasks")["entries"]:
+    n = sys.argv[2] if len(sys.argv) > 2 else "2154379"
+    for t in get(f"{LP}/bugs/{n}/bug_tasks")["entries"]:
         print(t["bug_target_name"], "|", t["status"], "|", t["importance"], "|", t.get("assignee_link"))
+elif cmd == "messages":
+    n, count = sys.argv[2], int(sys.argv[3])
+    msgs = get(f"{LP}/bugs/{n}/messages?ws.size=100")["entries"]
+    print("messages:", len(msgs))
+    for i, m in enumerate(msgs[-count:], start=len(msgs) - count):
+        body = " ".join((m.get("content") or "").split())
+        print(f"#{i} {m['date_created'][:10]} {m['owner_link'].rsplit('~', 1)[-1]}: {body[:400]}")
 elif cmd == "team":
     t = get(f"{LP}/~{sys.argv[2]}")
     print(t.get("name"), "|", t.get("display_name"), "|", (t.get("description") or "")[:300].replace("\n", " "))

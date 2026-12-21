@@ -9,6 +9,9 @@
 #   fix-allowall  enforce mode + "allow all," + Stefano's child profile
 #   fix-aa-ad      enforce mode + "allow all," + attach_disconnected + Stefano's child profile
 #   fix-aa-ad-full the same, with the child profile that carries pasta's own flags and rules
+#   fix-aa-ad-m        fix-aa-ad, with "/usr/bin/pasta mr," in the child (arm64 needs m)
+#   fix-aa-ad-full-m   fix-aa-ad-full, with "/usr/bin/pasta mr," in the child
+#   fix-aa-ad-attach   fix-aa-ad, with the child declared as "profile pasta /usr/bin/pasta"
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 P=/etc/apparmor.d/podman
@@ -64,6 +67,17 @@ case "${1:?scenario}" in
   fix-aa-ad-full)
     allow_all_ad
     python3 "$here/insert-snippet.py" "$P" podman "$here/podman-pasta-child-full.snippet"
+    apparmor_parser -r "$P"
+    cat "$P"
+    ;;
+  fix-aa-ad-m|fix-aa-ad-full-m|fix-aa-ad-attach)
+    case "$1" in
+      fix-aa-ad-m)      snip=podman-pasta-child-m.snippet ;;
+      fix-aa-ad-full-m) snip=podman-pasta-child-full-m.snippet ;;
+      fix-aa-ad-attach) snip=podman-pasta-child-attach.snippet ;;
+    esac
+    allow_all_ad
+    python3 "$here/insert-snippet.py" "$P" podman "$here/$snip"
     apparmor_parser -r "$P"
     cat "$P"
     ;;

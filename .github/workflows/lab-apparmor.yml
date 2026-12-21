@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 jobs:
-  facts:
+  guide-de:
     strategy:
       fail-fast: false
       matrix:
@@ -17,24 +17,8 @@ jobs:
     steps:
       - name: Get the lab scripts
         run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
-      - name: Facts
-        run: bash lab/facts.sh
-
-  scenario:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-26.04, ubuntu-26.04-arm]
-        scenario: [fix-aa-ad, fix-aa-ad-full]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    steps:
-      - name: Get the lab scripts
-        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
-      - name: Scenario
-        env:
-          SCENARIO: ${{ matrix.scenario }}
-        run: bash lab/scenario.sh "$SCENARIO"
+      - name: Parts A, D and E of the guide, block by block
+        run: bash lab/guide-de.sh
 
   guide-f:
     strategy:
@@ -46,15 +30,45 @@ jobs:
     steps:
       - name: Get the lab scripts
         run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
-      - name: Part F of the guide, verbatim
+      - name: Part F of the guide, block by block
         run: bash lab/guide-f.sh
+
+  why-arm:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Get the lab scripts
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
+      - name: Why arm64 needs m on /usr/bin/pasta
+        run: bash lab/why-arm.sh
+
+  scenario:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-26.04-arm]
+        scenario: [fix-aa-ad-m, fix-aa-ad-full-m, fix-aa-ad-attach]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - name: Get the lab scripts
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
+      - name: Scenario
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: bash lab/scenario.sh "$SCENARIO"
 
   package:
     strategy:
       fail-fast: false
       matrix:
-        variant: [fix-aa-ad-full]
-    runs-on: ubuntu-26.04
+        os: [ubuntu-26.04, ubuntu-26.04-arm]
+        variant: [fix-aa-ad-m]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
       - name: Get the lab scripts
@@ -64,14 +78,14 @@ jobs:
           VARIANT: ${{ matrix.variant }}
         run: bash lab/package.sh "$VARIANT"
 
-  upstream:
+  sources:
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - name: Get the lab scripts
         run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
-      - name: Upstream, Launchpad and archive
-        run: bash lab/upstream.sh
+      - name: Source lines and texts quoted in the guide
+        run: bash lab/sources.sh
 
   multipass:
     strategy:

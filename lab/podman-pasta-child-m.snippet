@@ -1,0 +1,9 @@
+  /usr/bin/pasta Cx -> pasta,
+
+  profile pasta {
+    /usr/bin/pasta mr,
+
+    signal (receive) set=("term") peer=podman,
+
+    include if exists <abstractions/pasta>
+  }

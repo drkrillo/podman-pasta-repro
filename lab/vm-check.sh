@@ -33,15 +33,15 @@ group "VM: stock profiles"
 check V1
 endg
 
-group "VM: allow all + attach_disconnected + Stefano's child profile"
-c "sudo bash $LAB_DIR/apply.sh fix-aa-ad"
+group "VM: allow all + attach_disconnected + Stefano's child profile with m"
+c "sudo bash $LAB_DIR/apply.sh fix-aa-ad-m"
 c "sudo aa-status | grep -E 'podman|pasta'"
 check V2
 endg
 
-group "VM: allow all + attach_disconnected + the full child profile"
+group "VM: allow all + attach_disconnected + the full child profile with m"
 sudo cp /root/podman.orig /etc/apparmor.d/podman
-c "sudo bash $LAB_DIR/apply.sh fix-aa-ad-full"
+c "sudo bash $LAB_DIR/apply.sh fix-aa-ad-full-m"
 check V3
 endg
 

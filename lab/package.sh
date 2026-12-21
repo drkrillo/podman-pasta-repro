@@ -8,6 +8,7 @@ case "$VARIANT" in
   fix-da)         MODE="sed -i 's/flags=(unconfined)/flags=(default_allow)/' profiles/apparmor.d/podman"; SNIP=podman-pasta-child.snippet ;;
   fix-da-full)    MODE="sed -i 's/flags=(unconfined)/flags=(default_allow)/' profiles/apparmor.d/podman"; SNIP=podman-pasta-child-full.snippet ;;
   fix-aa-ad-full) MODE="sed -i -e 's/flags=(unconfined)/flags=(attach_disconnected)/' -e 's/^  userns,\$/  allow all,\\n  userns,/' profiles/apparmor.d/podman"; SNIP=podman-pasta-child-full.snippet ;;
+  fix-aa-ad-m)    MODE="sed -i -e 's/flags=(unconfined)/flags=(attach_disconnected)/' -e 's/^  userns,\$/  allow all,\\n  userns,/' profiles/apparmor.d/podman"; SNIP=podman-pasta-child-m.snippet ;;
 esac
 export DEBFULLNAME='Lab Test' DEBEMAIL='lab@example.invalid'
 export QUILT_PATCHES=debian/patches QUILT_REFRESH_ARGS='-p ab --no-timestamps --no-index'

@@ -1,0 +1,73 @@
+### F1 el perfil hijo de Stefano, en local/podman
+sudo tee /etc/apparmor.d/local/podman >/dev/null <<'END'
+/usr/bin/pasta Cx -> pasta,
+
+profile pasta {
+  /usr/bin/pasta r,
+
+  signal (receive) set=("term") peer=podman,
+
+  include if exists <abstractions/pasta>
+}
+END
+sudo apparmor_parser -r /etc/apparmor.d/podman
+sudo aa-status | grep -E 'podman|pasta'
+### F2 anda?
+podman unshare --rootless-netns true; echo "exit: $?"
+### F2b la etiqueta de pasta
+podman run -d --name keep --network labnet docker.io/library/alpine:3.20 sleep 600
+ps -eo label,comm | grep pasta
+podman rm -f -t 0 keep
+### F3 el modo de podman
+sudo grep -E 'podman|pasta' /sys/kernel/security/apparmor/profiles
+### F4 default_allow
+sudo cp /etc/apparmor.d/podman /root/podman.orig
+sudo sed -i 's/flags=(unconfined)/flags=(default_allow)/' /etc/apparmor.d/podman
+sudo apparmor_parser -r /etc/apparmor.d/podman
+sudo grep -E 'podman|pasta' /sys/kernel/security/apparmor/profiles
+podman unshare --rootless-netns true; echo "exit: $?"
+### F5 enforce con allow all
+sudo tee /etc/apparmor.d/podman >/dev/null <<'END'
+abi <abi/5.0>,
+include <tunables/global>
+
+profile podman /usr/bin/podman {
+  allow all,
+  userns,
+  @{exec_path} mr,
+
+  include if exists <local/podman>
+}
+END
+sudo apparmor_parser -r /etc/apparmor.d/podman
+podman unshare --rootless-netns true; echo "exit: $?"
+sudo dmesg | grep 'disconnected path' | tail -n 1
+### F6 attach_disconnected
+sudo sed -i 's|^profile podman /usr/bin/podman {|profile podman /usr/bin/podman flags=(attach_disconnected) {|' /etc/apparmor.d/podman
+sudo apparmor_parser -r /etc/apparmor.d/podman
+podman unshare --rootless-netns true; echo "exit: $?"
+sudo dmesg | grep 'operation="file_mmap"' | tail -n 1
+### F7 el permiso m
+sudo sed -i 's|/usr/bin/pasta r,|/usr/bin/pasta mr,|' /etc/apparmor.d/local/podman
+sudo apparmor_parser -r /etc/apparmor.d/podman
+podman unshare --rootless-netns true; echo "exit: $?"
+### F7b la etiqueta y las senales
+podman run -d --name keep --network labnet docker.io/library/alpine:3.20 sleep 600
+ps -eo label,comm | grep pasta
+P=$(pgrep -f rootless-netns-conn)
+sudo aa-exec -p podman -- kill -USR1 $P
+podman run --rm --network labnet docker.io/library/alpine:3.20 wget -q -O /dev/null http://example.com && echo "red ok"
+podman rm -f -t 0 keep; echo "exit: $?"
+### F8 volver al perfil original
+sudo cp /root/podman.orig /etc/apparmor.d/podman
+sudo rm /etc/apparmor.d/local/podman
+sudo apparmor_parser -r /etc/apparmor.d/podman
+sudo grep -E 'podman|pasta' /sys/kernel/security/apparmor/profiles
+### F9 el arreglo A, para comparar
+sudo sed -i '$ i\  signal (receive) set=(term) peer=podman,' /etc/apparmor.d/usr.bin.pasta
+sudo apparmor_parser -r /etc/apparmor.d/usr.bin.pasta
+podman unshare --rootless-netns true; echo "exit: $?"
+### F9b deshacerlo
+sudo sed -i '/peer=podman,/d' /etc/apparmor.d/usr.bin.pasta
+sudo apparmor_parser -r /etc/apparmor.d/usr.bin.pasta
+podman unshare --rootless-netns true; echo "exit: $?"
