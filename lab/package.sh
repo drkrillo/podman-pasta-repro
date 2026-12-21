@@ -4,8 +4,11 @@
 source "$(dirname "$0")/lib.sh"
 : > "$OUT"
 VARIANT=${1:-fix-da}
-SNIP=podman-pasta-child.snippet
-[ "$VARIANT" = fix-da-full ] && SNIP=podman-pasta-child-full.snippet
+case "$VARIANT" in
+  fix-da)         MODE="sed -i 's/flags=(unconfined)/flags=(default_allow)/' profiles/apparmor.d/podman"; SNIP=podman-pasta-child.snippet ;;
+  fix-da-full)    MODE="sed -i 's/flags=(unconfined)/flags=(default_allow)/' profiles/apparmor.d/podman"; SNIP=podman-pasta-child-full.snippet ;;
+  fix-aa-ad-full) MODE="sed -i -e 's/flags=(unconfined)/flags=(attach_disconnected)/' -e 's/^  userns,\$/  allow all,\\n  userns,/' profiles/apparmor.d/podman"; SNIP=podman-pasta-child-full.snippet ;;
+esac
 export DEBFULLNAME='Lab Test' DEBEMAIL='lab@example.invalid'
 export QUILT_PATCHES=debian/patches QUILT_REFRESH_ARGS='-p ab --no-timestamps --no-index'
 W="$RUNNER_TEMP/pkg"
@@ -50,7 +53,7 @@ group "Patch with quilt"
 c 'quilt push -a | tail -3'
 c 'quilt new ubuntu/lp2154379-podman-pasta-child-profile.patch'
 c 'quilt add profiles/apparmor.d/podman'
-c "sed -i 's/flags=(unconfined)/flags=(default_allow)/' profiles/apparmor.d/podman"
+c "$MODE"
 c "python3 $LAB_DIR/insert-snippet.py profiles/apparmor.d/podman podman $LAB_DIR/$SNIP"
 c 'quilt diff'
 c 'apparmor_parser -Q -K profiles/apparmor.d/podman && echo "the profile parses"'
@@ -60,8 +63,8 @@ Description: run pasta in a child profile of podman
  Since podman got its own profile, the SIGTERM it sends to pasta when it
  tears down a rootless network namespace carries the label "podman", and
  pasta's profile refuses it. Run pasta in a child profile of podman that
- accepts SIGTERM from podman. The podman profile moves from unconfined to
- default_allow mode, because unconfined mode ignores exec transitions.
+ accepts SIGTERM from podman. The podman profile has to leave unconfined
+ mode for this, because unconfined mode ignores exec transition rules.
 Author: Lab Test <lab@example.invalid>
 Bug-Ubuntu: https://bugs.launchpad.net/ubuntu/+source/passt/+bug/2154379
 Bug-Debian: https://bugs.debian.org/1100135

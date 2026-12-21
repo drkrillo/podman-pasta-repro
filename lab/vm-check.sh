@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs inside a fresh Ubuntu VM (Multipass): the bug with the stock profiles,
-# then the two default_allow variants of the child profile.
+# then the enforce + "allow all," + attach_disconnected variants of the child profile.
 source "$(dirname "$0")/lib.sh"
 : > "$OUT"
 
@@ -33,15 +33,15 @@ group "VM: stock profiles"
 check V1
 endg
 
-group "VM: default_allow + Stefano's child profile"
-c "sudo bash $LAB_DIR/apply.sh fix-da"
+group "VM: allow all + attach_disconnected + Stefano's child profile"
+c "sudo bash $LAB_DIR/apply.sh fix-aa-ad"
 c "sudo aa-status | grep -E 'podman|pasta'"
 check V2
 endg
 
-group "VM: default_allow + the full child profile"
+group "VM: allow all + attach_disconnected + the full child profile"
 sudo cp /root/podman.orig /etc/apparmor.d/podman
-c "sudo bash $LAB_DIR/apply.sh fix-da-full"
+c "sudo bash $LAB_DIR/apply.sh fix-aa-ad-full"
 check V3
 endg
 

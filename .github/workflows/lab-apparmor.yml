@@ -25,7 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-26.04, ubuntu-26.04-arm]
-        scenario: [baseline, workaround, fix-local, da-only, fix-da, fix-da-full, fix-allowall]
+        scenario: [fix-aa-ad, fix-aa-ad-full]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -36,11 +36,24 @@ jobs:
           SCENARIO: ${{ matrix.scenario }}
         run: bash lab/scenario.sh "$SCENARIO"
 
+  guide-f:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Get the lab scripts
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
+      - name: Part F of the guide, verbatim
+        run: bash lab/guide-f.sh
+
   package:
     strategy:
       fail-fast: false
       matrix:
-        variant: [fix-da, fix-da-full]
+        variant: [fix-aa-ad-full]
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     steps:
