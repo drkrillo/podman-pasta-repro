@@ -6,6 +6,10 @@ The workflow `.github/workflows/lab-apparmor.yml` runs on pushes to `lab/**` bra
 | Job | What it does |
 |---|---|
 | `facts` | Versions, AppArmor setup, the profiles involved, process labels, and a mini lab that reproduces the bug with a copy of `sleep`. |
+| `guide-vm` | The whole guide, block by block, in a fresh Multipass VM with 26.04 (`guide-run.sh` runs `guide.blocks`, generated from the guide). |
+| `guide-arm` | The same blocks on an arm64 runner. |
+| `guide-devel` | Part H for the development series, in a fresh 27.04 VM (`guide-devel.blocks`). |
+| `rootful` | Rootful podman and container labels, with the stock profile and with the candidate (`podman.candidate`). |
 | `guide-de` | Parts A, D and E of the guide, block by block (`blocks.sh` runs `guide-de.blocks`). |
 | `guide-f` | Part F of the guide, block by block (`guide-f.blocks`). |
 | `why-arm` | Why the child profile needs `m` on `/usr/bin/pasta` on arm64. |

@@ -1,0 +1,317 @@
+# Generated from the guide (build/blocks.json): every block that runs in the VM, in order.
+# The only change is the identity in h1b and h3d (a placeholder instead of the real name).
+### m3
+sudo apt-get update
+sudo apt-get install -y podman
+dpkg-query -W -f='${Package} ${Version}\n' apparmor passt podman
+### a1
+sleep 600 &
+ps -o pid,ppid,user,stat,cmd -p $!
+### a2
+kill -0 $! && echo "existe"
+kill -TERM $!
+wait $!; echo "exit: $?"
+### a3
+kill -TERM 1
+### a4
+id
+unshare --user id
+### a5
+unshare --user --map-root-user id
+### b1
+podman info --format '{{.Host.RootlessNetworkCmd}}'
+podman pull -q docker.io/library/alpine:3.20
+### b2
+podman run -d --name solo docker.io/library/alpine:3.20 sleep 600
+pgrep -a pasta
+### b3
+podman network create labnet
+podman run -d --name keep --network labnet docker.io/library/alpine:3.20 sleep 600
+pgrep -a pasta
+### b4
+podman unshare --rootless-netns ip -brief addr
+### c1
+sudo aa-status | head -8
+cat /proc/self/attr/current; echo
+### c2
+cat /etc/apparmor.d/usr.bin.pasta
+### c3
+grep -n include /etc/apparmor.d/abstractions/pasta /etc/apparmor.d/abstractions/passt
+grep -n signal /etc/apparmor.d/abstractions/base
+### c4
+sudo cp /usr/bin/sleep /usr/local/bin/lab-sleep
+sudo tee /etc/apparmor.d/lab-sleep >/dev/null <<'EOF'
+abi <abi/5.0>,
+include <tunables/global>
+
+profile lab-sleep /usr/local/bin/lab-sleep {
+  include <abstractions/base>
+}
+EOF
+sudo apparmor_parser -r /etc/apparmor.d/lab-sleep
+### c5
+lab-sleep 600 &
+cat /proc/$!/attr/current; echo
+### c6
+kill -TERM $!
+### c7
+lab-sleep 600 &
+sudo aa-exec -p podman -- kill -TERM $!
+### c8
+sudo dmesg | grep 'apparmor="DENIED"' | tail -n 1
+### c9
+sudo sed -i 's|  include <abstractions/base>|  include <abstractions/base>\n  signal (receive) set=(term) peer=podman,|' /etc/apparmor.d/lab-sleep
+sudo apparmor_parser -r /etc/apparmor.d/lab-sleep
+sudo aa-exec -p podman -- kill -USR1 $!
+sudo aa-exec -p podman -- kill -TERM $!
+### c10
+sudo apparmor_parser -R /etc/apparmor.d/lab-sleep
+sudo rm /etc/apparmor.d/lab-sleep /usr/local/bin/lab-sleep
+### d1
+sysctl kernel.apparmor_restrict_unprivileged_userns kernel.apparmor_restrict_unprivileged_unconfined
+cat /etc/apparmor.d/podman
+### d2
+unshare --user cat /proc/self/attr/current
+sudo dmesg | grep 'apparmor="DENIED"' | grep sys_admin | tail -n 1
+### d3
+aa-exec -p podman -- cat /proc/self/attr/current
+sudo aa-exec -p podman -- cat /proc/self/attr/current
+### d4
+sudo dmesg | grep 'converted to stacking' | tail -n 1
+aa-exec -p podman -- unshare --user --map-root-user id
+### d5
+podman unshare id
+podman unshare cat /proc/self/attr/current
+### d6
+ps -u "$USER" -o pid,ppid,label,comm
+### e1
+podman rm -f keep solo
+### e2
+podman ps -a
+### e3
+podman unshare --rootless-netns true; echo "exit: $?"
+### e4
+sudo dmesg | grep 'apparmor="DENIED"' | tail -n 1
+### e5
+pgrep -a pasta
+### e6
+podman run -d --name keep --network labnet docker.io/library/alpine:3.20 sleep 600
+P=$(pgrep -f rootless-netns-conn)
+cat /proc/$P/attr/current; echo
+### e7
+sudo aa-exec -p podman -- kill -TERM $P
+kill -0 $P && echo "pasta sigue vivo"
+### e8
+kill -TERM $P
+sleep 1; kill -0 $P 2>/dev/null || echo "pasta terminó"
+### e9
+podman rm -f -t 0 keep; echo "exit: $?"
+### f1
+sudo tee /etc/apparmor.d/local/podman >/dev/null <<'END'
+/usr/bin/pasta Cx -> pasta,
+
+profile pasta {
+  /usr/bin/pasta r,
+
+  signal (receive) set=("term") peer=podman,
+
+  include if exists <abstractions/pasta>
+}
+END
+sudo apparmor_parser -r /etc/apparmor.d/podman
+sudo aa-status | grep -E 'podman|pasta'
+### f2
+podman unshare --rootless-netns true; echo "exit: $?"
+### f3
+podman run -d --name keep --network labnet docker.io/library/alpine:3.20 sleep 600
+ps -eo label,comm | grep pasta
+podman rm -f -t 0 keep
+### f4
+sudo grep -E 'podman|pasta' /sys/kernel/security/apparmor/profiles
+### f5
+sudo cp /etc/apparmor.d/podman /root/podman.orig
+sudo sed -i 's/flags=(unconfined)/flags=(default_allow)/' /etc/apparmor.d/podman
+sudo apparmor_parser -r /etc/apparmor.d/podman
+sudo grep -E 'podman|pasta' /sys/kernel/security/apparmor/profiles
+podman unshare --rootless-netns true; echo "exit: $?"
+### f6
+sudo tee /etc/apparmor.d/podman >/dev/null <<'END'
+abi <abi/5.0>,
+include <tunables/global>
+
+profile podman /usr/bin/podman {
+  allow all,
+  userns,
+  @{exec_path} mr,
+
+  include if exists <local/podman>
+}
+END
+sudo apparmor_parser -r /etc/apparmor.d/podman
+podman unshare --rootless-netns true; echo "exit: $?"
+sudo dmesg | grep 'disconnected path' | tail -n 1
+### f7
+sudo sed -i 's|^profile podman /usr/bin/podman {|profile podman /usr/bin/podman flags=(attach_disconnected) {|' /etc/apparmor.d/podman
+sudo apparmor_parser -r /etc/apparmor.d/podman
+podman unshare --rootless-netns true; echo "exit: $?"
+sleep 1; sudo dmesg | grep 'operation="file_mmap"' | tail -n 1
+### f8
+sudo sed -i 's|/usr/bin/pasta r,|/usr/bin/pasta mr,|' /etc/apparmor.d/local/podman
+sudo apparmor_parser -r /etc/apparmor.d/podman
+podman unshare --rootless-netns true; echo "exit: $?"
+### f9
+podman run -d --name keep --network labnet docker.io/library/alpine:3.20 sleep 600
+ps -eo label,comm | grep pasta
+P=$(pgrep -f rootless-netns-conn)
+sudo aa-exec -p podman -- kill -USR1 $P
+podman run --rm --network labnet docker.io/library/alpine:3.20 wget -q -O /dev/null http://example.com && echo "red ok"
+podman rm -f -t 0 keep; echo "exit: $?"
+### f13
+N=$(sudo dmesg | grep -c 'dev-log')
+podman unshare --rootless-netns true; echo "exit: $?"
+sleep 1; echo "negaciones nuevas: $(( $(sudo dmesg | grep -c 'dev-log') - N ))"
+sudo dmesg | grep 'dev-log' | tail -n 1
+### f14
+sudo sed -i 's|^profile pasta {|profile pasta flags=(attach_disconnected) {|' /etc/apparmor.d/local/podman
+sudo apparmor_parser -r /etc/apparmor.d/podman
+N=$(sudo dmesg | grep -c 'dev-log')
+podman unshare --rootless-netns true; echo "exit: $?"
+sleep 1; echo "negaciones nuevas: $(( $(sudo dmesg | grep -c 'dev-log') - N ))"
+### f15
+podman run --rm --network pasta:--pcap,/tmp/lab.pcap docker.io/library/alpine:3.20 true; echo "exit: $?"
+ls -l /tmp/lab.pcap
+### f16
+sudo sed -i 's|^  include if exists <abstractions/pasta>$|  include if exists <abstractions/pasta>\n\n  /tmp/** rw,\n  owner @{HOME}/** w,|' /etc/apparmor.d/local/podman
+sudo apparmor_parser -r /etc/apparmor.d/podman
+cat /etc/apparmor.d/local/podman
+podman run --rm --network pasta:--pcap,/tmp/lab.pcap docker.io/library/alpine:3.20 true; echo "exit: $?"
+ls -l /tmp/lab.pcap
+### f10
+sudo cp /root/podman.orig /etc/apparmor.d/podman
+sudo rm /etc/apparmor.d/local/podman
+sudo apparmor_parser -r /etc/apparmor.d/podman
+sudo grep -E 'podman|pasta' /sys/kernel/security/apparmor/profiles
+### f17
+echo -n 'podman//pasta' | sudo tee /sys/kernel/security/apparmor/.remove >/dev/null
+sudo grep -E 'podman|pasta' /sys/kernel/security/apparmor/profiles
+### f11
+sudo sed -i '$ i\  signal (receive) set=(term) peer=podman,' /etc/apparmor.d/usr.bin.pasta
+sudo apparmor_parser -r /etc/apparmor.d/usr.bin.pasta
+podman unshare --rootless-netns true; echo "exit: $?"
+### f12
+sudo sed -i '/peer=podman,/d' /etc/apparmor.d/usr.bin.pasta
+sudo apparmor_parser -r /etc/apparmor.d/usr.bin.pasta
+podman unshare --rootless-netns true; echo "exit: $?"
+### h1a
+sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+sudo apt-get update
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends devscripts quilt lintian dpkg-dev fakeroot build-essential ubuntu-dev-tools
+sudo DEBIAN_FRONTEND=noninteractive apt-get build-dep -y apparmor
+### h1b
+export DEBFULLNAME="Lab Test"
+export DEBEMAIL="lab@example.invalid"
+### h2a
+rmadison -u ubuntu -s resolute,resolute-updates,resolute-security,resolute-proposed apparmor
+### h2b
+mkdir -p ~/ubuntu && cd ~/ubuntu
+pull-lp-source apparmor 5.0.2-0ubuntu1~26.04.2
+cd apparmor-5.0.2
+dpkg-parsechangelog -S Version
+### h2c
+head -n 3 debian/changelog
+grep -n -E '^(Maintainer|XSBC-Original-Maintainer|Vcs-Git)' debian/control
+grep -n podman debian/apparmor.install
+tail -n 3 debian/patches/series
+cat profiles/apparmor.d/podman
+### h3a
+quilt push -a
+quilt new ubuntu/lp2154379-podman-pasta-child-profile.patch
+quilt add profiles/apparmor.d/podman
+### h3b
+cat > profiles/apparmor.d/podman <<'END'
+# This profile allows everything. It gives the application a name
+# instead of the label "unconfined", and runs pasta in a child profile
+# that accepts SIGTERM from podman (LP: #2154379).
+
+abi <abi/5.0>,
+include <tunables/global>
+
+profile podman /usr/bin/podman flags=(attach_disconnected) {
+  allow all,
+  userns,
+  @{exec_path} mr,
+
+  /usr/bin/pasta Cx -> pasta,
+
+  profile pasta flags=(attach_disconnected) {
+    /usr/bin/pasta mr,
+
+    signal (receive) set=("term") peer=podman,
+
+    include if exists <abstractions/pasta>
+
+    /tmp/** rw,
+    owner @{HOME}/** w,
+  }
+
+  # Site-specific additions and overrides. See local/README for details.
+  include if exists <local/podman>
+}
+END
+apparmor_parser -Q -K profiles/apparmor.d/podman && echo "el perfil compila"
+### h3c
+quilt refresh -p ab --no-timestamps --no-index
+quilt diff -p ab --no-timestamps --no-index
+### h3d
+quilt header -r <<'END'
+Description: run pasta in a child profile of podman
+ Since podman has its own profile, the SIGTERM it sends to pasta to tear
+ down a rootless network namespace carries the label "podman", and the
+ pasta profile refuses it. Run pasta in a child profile of podman that
+ accepts SIGTERM from podman.
+ .
+ The podman profile leaves unconfined mode for this, because in
+ unconfined mode (and in default_allow, which the parser compiles as
+ unconfined) the kernel ignores exec transition rules. In enforce mode
+ podman needs attach_disconnected to re-exec itself, and on arm64 pasta
+ needs the m permission on its own binary.
+Author: Lab Test <lab@example.invalid>
+Bug-Ubuntu: https://bugs.launchpad.net/ubuntu/+source/passt/+bug/2154379
+Bug-Debian: https://bugs.debian.org/1100135
+Forwarded: no
+Last-Update: 2026-12-21
+END
+quilt pop -a
+tail -n 2 debian/patches/series
+### h4a
+dpkg --compare-versions 5.0.2-0ubuntu1~26.04.3 gt 5.0.2-0ubuntu1~26.04.2 && echo "mayor que la de -proposed"
+dpkg --compare-versions 5.0.2-0ubuntu1~26.04.3 lt 6.0.0~alpha1-0ubuntu4.1 && echo "menor que la de 26.10"
+### h4b
+dch -v 5.0.2-0ubuntu1~26.04.3 -D resolute --force-distribution "d/p/u/lp2154379-podman-pasta-child-profile.patch: run pasta in a child profile of podman that accepts SIGTERM from it, so podman can tear down rootless network namespaces again (LP: #2154379)"
+head -n 8 debian/changelog
+### h5a
+dpkg-buildpackage -S -us -uc -d
+cd ..
+ls
+debdiff apparmor_5.0.2-0ubuntu1~26.04.2.dsc apparmor_5.0.2-0ubuntu1~26.04.3.dsc > lp2154379-resolute.debdiff
+cat lp2154379-resolute.debdiff
+### h5b
+cd ~/ubuntu/apparmor-5.0.2
+DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" dpkg-buildpackage -b -us -uc > ../build.log 2>&1; echo "build: $?"
+ls ../*.deb
+### h5c
+cd ~/ubuntu
+lintian apparmor_5.0.2-0ubuntu1~26.04.3_source.changes
+### h6a
+cd ~/ubuntu
+sudo apt-get install -y ./apparmor_5.0.2-0ubuntu1~26.04.3_*.deb ./libapparmor1_5.0.2-0ubuntu1~26.04.3_*.deb
+apt-cache policy apparmor | head -n 3
+sudo grep -E 'podman|pasta' /sys/kernel/security/apparmor/profiles
+### h6b
+podman network exists labnet || podman network create labnet
+podman unshare --rootless-netns true; echo "exit: $?"
+podman run -d --name keep --network labnet docker.io/library/alpine:3.20 sleep 600
+ps -eo label,comm | grep pasta
+podman run --rm --network labnet docker.io/library/alpine:3.20 wget -q -O /dev/null http://example.com && echo "red ok"
+podman run --rm docker.io/library/alpine:3.20 wget -q -O /dev/null http://example.com && echo "red por defecto ok"
+podman rm -f -t 0 keep; echo "exit: $?"

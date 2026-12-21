@@ -1,0 +1,28 @@
+# This profile allows everything. It gives the application a name
+# instead of the label "unconfined", and runs pasta in a child profile
+# that accepts SIGTERM from podman (LP: #2154379).
+
+abi <abi/5.0>,
+include <tunables/global>
+
+profile podman /usr/bin/podman flags=(attach_disconnected) {
+  allow all,
+  userns,
+  @{exec_path} mr,
+
+  /usr/bin/pasta Cx -> pasta,
+
+  profile pasta flags=(attach_disconnected) {
+    /usr/bin/pasta mr,
+
+    signal (receive) set=("term") peer=podman,
+
+    include if exists <abstractions/pasta>
+
+    /tmp/** rw,
+    owner @{HOME}/** w,
+  }
+
+  # Site-specific additions and overrides. See local/README for details.
+  include if exists <local/podman>
+}

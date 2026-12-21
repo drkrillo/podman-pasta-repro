@@ -2,6 +2,7 @@
 # The exact source lines and texts the guide quotes, read from the projects themselves.
 here=$(cd "$(dirname "$0")" && pwd)
 source "$here/lib.sh"
+: > "$OUT"
 cd "$(mktemp -d)"
 
 group "AppArmor parser: default_allow and @{exec_path}"
@@ -14,7 +15,8 @@ endg
 
 group "Kernel: exec from a profile in unconfined mode"
 c 'git clone -q --depth 1 --filter=blob:none --sparse https://github.com/torvalds/linux.git && git -C linux sparse-checkout set security/apparmor && git -C linux log -1 --format="%h %cd" --date=short'
-c 'grep -n -A32 "^static struct aa_label \*profile_transition" linux/security/apparmor/domain.c | head -60'
+c "awk '/^static struct aa_label \\*profile_transition/,/^}/' linux/security/apparmor/domain.c | head -90"
+c 'grep -n "profile_unconfined" linux/security/apparmor/include/policy.h linux/security/apparmor/domain.c | head'
 endg
 
 group "pasta: when its namespace goes away"

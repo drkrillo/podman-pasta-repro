@@ -1,0 +1,116 @@
+# Part H of the guide for the development series (27.04): the same blocks with its versions.
+### setup podman
+sudo apt-get update
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y podman
+dpkg-query -W -f='${Package} ${Version}\n' apparmor passt podman
+podman network create labnet
+### h1a
+sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+sudo apt-get update
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends devscripts quilt lintian dpkg-dev fakeroot build-essential ubuntu-dev-tools
+sudo DEBIAN_FRONTEND=noninteractive apt-get build-dep -y apparmor
+### h1b
+export DEBFULLNAME="Lab Test"
+export DEBEMAIL="lab@example.invalid"
+### h2a
+rmadison -u ubuntu -s tenacious,tenacious-proposed apparmor
+### h2b
+mkdir -p ~/ubuntu && cd ~/ubuntu
+pull-lp-source apparmor 6.0.0~alpha1-0ubuntu12
+cd apparmor-6.0.0~alpha1
+dpkg-parsechangelog -S Version
+### h2c
+head -n 3 debian/changelog
+grep -n -E '^(Maintainer|XSBC-Original-Maintainer|Vcs-Git)' debian/control
+grep -n podman debian/apparmor.install
+tail -n 3 debian/patches/series
+cat profiles/apparmor.d/podman
+### h3a
+quilt push -a
+quilt new ubuntu/lp2154379-podman-pasta-child-profile.patch
+quilt add profiles/apparmor.d/podman
+### h3b
+cat > profiles/apparmor.d/podman <<'END'
+# This profile allows everything. It gives the application a name
+# instead of the label "unconfined", and runs pasta in a child profile
+# that accepts SIGTERM from podman (LP: #2154379).
+
+abi <abi/5.0>,
+include <tunables/global>
+
+profile podman /usr/bin/podman flags=(attach_disconnected) {
+  allow all,
+  userns,
+  @{exec_path} mr,
+
+  /usr/bin/pasta Cx -> pasta,
+
+  profile pasta flags=(attach_disconnected) {
+    /usr/bin/pasta mr,
+
+    signal (receive) set=("term") peer=podman,
+
+    include if exists <abstractions/pasta>
+
+    /tmp/** rw,
+    owner @{HOME}/** w,
+  }
+
+  # Site-specific additions and overrides. See local/README for details.
+  include if exists <local/podman>
+}
+END
+apparmor_parser -Q -K profiles/apparmor.d/podman && echo "el perfil compila"
+### h3c
+quilt refresh -p ab --no-timestamps --no-index
+quilt diff -p ab --no-timestamps --no-index
+### h3d
+quilt header -r <<'END'
+Description: run pasta in a child profile of podman
+ Since podman has its own profile, the SIGTERM it sends to pasta to tear
+ down a rootless network namespace carries the label "podman", and the
+ pasta profile refuses it. Run pasta in a child profile of podman that
+ accepts SIGTERM from podman.
+ .
+ The podman profile leaves unconfined mode for this, because in
+ unconfined mode (and in default_allow, which the parser compiles as
+ unconfined) the kernel ignores exec transition rules. In enforce mode
+ podman needs attach_disconnected to re-exec itself, and on arm64 pasta
+ needs the m permission on its own binary.
+Author: Lab Test <lab@example.invalid>
+Bug-Ubuntu: https://bugs.launchpad.net/ubuntu/+source/passt/+bug/2154379
+Bug-Debian: https://bugs.debian.org/1100135
+Forwarded: no
+Last-Update: 2026-12-21
+END
+quilt pop -a
+tail -n 2 debian/patches/series
+### h4b
+dch -v 6.0.0~alpha1-0ubuntu13 -D tenacious "d/p/u/lp2154379-podman-pasta-child-profile.patch: run pasta in a child profile of podman that accepts SIGTERM from it, so podman can tear down rootless network namespaces again (LP: #2154379)"
+head -n 8 debian/changelog
+### h5a
+dpkg-buildpackage -S -us -uc -d
+cd ..
+ls
+debdiff apparmor_6.0.0~alpha1-0ubuntu12.dsc apparmor_6.0.0~alpha1-0ubuntu13.dsc > lp2154379-tenacious.debdiff
+cat lp2154379-tenacious.debdiff
+### h5b
+cd ~/ubuntu/apparmor-6.0.0~alpha1
+DEB_BUILD_OPTIONS="nocheck parallel=$(nproc)" dpkg-buildpackage -b -us -uc > ../build.log 2>&1; echo "build: $?"
+ls ../*.deb
+### h5c
+cd ~/ubuntu
+lintian apparmor_6.0.0~alpha1-0ubuntu13_source.changes
+### h6a
+cd ~/ubuntu
+sudo apt-get install -y ./apparmor_6.0.0~alpha1-0ubuntu13_*.deb ./libapparmor1_6.0.0~alpha1-0ubuntu13_*.deb
+apt-cache policy apparmor | head -n 3
+sudo grep -E 'podman|pasta' /sys/kernel/security/apparmor/profiles
+### h6b
+podman network exists labnet || podman network create labnet
+podman unshare --rootless-netns true; echo "exit: $?"
+podman run -d --name keep --network labnet docker.io/library/alpine:3.20 sleep 600
+ps -eo label,comm | grep pasta
+podman run --rm --network labnet docker.io/library/alpine:3.20 wget -q -O /dev/null http://example.com && echo "red ok"
+podman run --rm docker.io/library/alpine:3.20 wget -q -O /dev/null http://example.com && echo "red por defecto ok"
+podman rm -f -t 0 keep; echo "exit: $?"

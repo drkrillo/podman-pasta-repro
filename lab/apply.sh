@@ -12,6 +12,7 @@
 #   fix-aa-ad-m        fix-aa-ad, with "/usr/bin/pasta mr," in the child (arm64 needs m)
 #   fix-aa-ad-full-m   fix-aa-ad-full, with "/usr/bin/pasta mr," in the child
 #   fix-aa-ad-attach   fix-aa-ad, with the child declared as "profile pasta /usr/bin/pasta"
+#   candidate          the whole podman profile proposed in the guide (podman.candidate)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 P=/etc/apparmor.d/podman
@@ -78,6 +79,11 @@ case "${1:?scenario}" in
     esac
     allow_all_ad
     python3 "$here/insert-snippet.py" "$P" podman "$here/$snip"
+    apparmor_parser -r "$P"
+    cat "$P"
+    ;;
+  candidate)
+    cp "$here/podman.candidate" "$P"
     apparmor_parser -r "$P"
     cat "$P"
     ;;

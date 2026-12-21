@@ -7,76 +7,45 @@ permissions:
   contents: read
 
 jobs:
-  guide-de:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-26.04, ubuntu-26.04-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - name: Get the lab scripts
-        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
-      - name: Parts A, D and E of the guide, block by block
-        run: bash lab/guide-de.sh
-
-  guide-f:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-26.04, ubuntu-26.04-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - name: Get the lab scripts
-        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
-      - name: Part F of the guide, block by block
-        run: bash lab/guide-f.sh
-
-  why-arm:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-26.04, ubuntu-26.04-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    steps:
-      - name: Get the lab scripts
-        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
-      - name: Why arm64 needs m on /usr/bin/pasta
-        run: bash lab/why-arm.sh
-
-  scenario:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-26.04, ubuntu-26.04-arm]
-        scenario: [fix-aa-ad-m, fix-aa-ad-full-m, fix-aa-ad-attach]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    steps:
-      - name: Get the lab scripts
-        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
-      - name: Scenario
-        env:
-          SCENARIO: ${{ matrix.scenario }}
-        run: bash lab/scenario.sh "$SCENARIO"
-
-  package:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-26.04, ubuntu-26.04-arm]
-        variant: [fix-aa-ad-m]
-    runs-on: ${{ matrix.os }}
+  guide-vm:
+    runs-on: ubuntu-26.04
     timeout-minutes: 90
     steps:
       - name: Get the lab scripts
         run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
-      - name: Rebuild apparmor with the child profile
-        env:
-          VARIANT: ${{ matrix.variant }}
-        run: bash lab/package.sh "$VARIANT"
+      - name: The whole guide, block by block, in a fresh 26.04 VM
+        run: bash lab/guide-vm.sh 26.04 guide.blocks
+
+  guide-arm:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 90
+    steps:
+      - name: Get the lab scripts
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
+      - name: The whole guide, block by block, on arm64
+        run: bash lab/guide-run.sh guide.blocks runner
+
+  guide-devel:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - name: Get the lab scripts
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
+      - name: Part H for the development series, in a fresh 27.04 VM
+        run: bash lab/guide-vm.sh daily:27.04 guide-devel.blocks
+
+  rootful:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - name: Get the lab scripts
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
+      - name: Rootful podman and container labels
+        run: bash lab/rootful.sh
 
   sources:
     runs-on: ubuntu-26.04
@@ -86,18 +55,3 @@ jobs:
         run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
       - name: Source lines and texts quoted in the guide
         run: bash lab/sources.sh
-
-  multipass:
-    strategy:
-      fail-fast: false
-      matrix:
-        release: ['26.04', '26.10', 'daily:27.04']
-    runs-on: ubuntu-26.04
-    timeout-minutes: 45
-    steps:
-      - name: Get the lab scripts
-        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
-      - name: Ubuntu VM with Multipass
-        env:
-          RELEASE: ${{ matrix.release }}
-        run: bash lab/multipass.sh "$RELEASE"
