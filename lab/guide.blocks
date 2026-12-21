@@ -30,6 +30,9 @@ podman run -d --name keep --network labnet docker.io/library/alpine:3.20 sleep 6
 pgrep -a pasta
 ### b4
 podman unshare --rootless-netns ip -brief addr
+### c0
+sysctl kernel.printk_ratelimit kernel.printk_ratelimit_burst
+sudo sysctl -w kernel.printk_ratelimit=0
 ### c1
 sudo aa-status | head -8
 cat /proc/self/attr/current; echo
@@ -166,26 +169,28 @@ P=$(pgrep -f rootless-netns-conn)
 sudo aa-exec -p podman -- kill -USR1 $P
 podman run --rm --network labnet docker.io/library/alpine:3.20 wget -q -O /dev/null http://example.com && echo "red ok"
 podman rm -f -t 0 keep; echo "exit: $?"
-### f13
-N=$(sudo dmesg | grep -c 'dev-log')
-podman unshare --rootless-netns true; echo "exit: $?"
-sleep 1; echo "negaciones nuevas: $(( $(sudo dmesg | grep -c 'dev-log') - N ))"
-sudo dmesg | grep 'dev-log' | tail -n 1
 ### f14
 sudo sed -i 's|^profile pasta {|profile pasta flags=(attach_disconnected) {|' /etc/apparmor.d/local/podman
 sudo apparmor_parser -r /etc/apparmor.d/podman
-N=$(sudo dmesg | grep -c 'dev-log')
 podman unshare --rootless-netns true; echo "exit: $?"
-sleep 1; echo "negaciones nuevas: $(( $(sudo dmesg | grep -c 'dev-log') - N ))"
 ### f15
 podman run --rm --network pasta:--pcap,/tmp/lab.pcap docker.io/library/alpine:3.20 true; echo "exit: $?"
 ls -l /tmp/lab.pcap
+sleep 1; sudo dmesg | grep 'lab.pcap' | tail -n 1
 ### f16
 sudo sed -i 's|^  include if exists <abstractions/pasta>$|  include if exists <abstractions/pasta>\n\n  /tmp/** rw,\n  owner @{HOME}/** w,|' /etc/apparmor.d/local/podman
 sudo apparmor_parser -r /etc/apparmor.d/podman
 cat /etc/apparmor.d/local/podman
 podman run --rm --network pasta:--pcap,/tmp/lab.pcap docker.io/library/alpine:3.20 true; echo "exit: $?"
 ls -l /tmp/lab.pcap
+### f18
+sudo podman run --rm docker.io/library/alpine:3.20 cat /proc/self/attr/current
+sleep 1; sudo dmesg | grep 'apparmor="DENIED"' | tail -n 1
+### f19
+echo '/usr/bin/crun pix,' | sudo tee -a /etc/apparmor.d/local/podman >/dev/null
+sudo apparmor_parser -r /etc/apparmor.d/podman
+sudo podman run --rm docker.io/library/alpine:3.20 cat /proc/self/attr/current
+podman run --rm docker.io/library/alpine:3.20 cat /proc/self/attr/current
 ### f10
 sudo cp /root/podman.orig /etc/apparmor.d/podman
 sudo rm /etc/apparmor.d/local/podman
@@ -240,6 +245,9 @@ profile podman /usr/bin/podman flags=(attach_disconnected) {
   allow all,
   userns,
   @{exec_path} mr,
+
+  # crun keeps its own profile, as it did when this one was unconfined
+  /usr/bin/crun pix,
 
   /usr/bin/pasta Cx -> pasta,
 
@@ -315,3 +323,4 @@ ps -eo label,comm | grep pasta
 podman run --rm --network labnet docker.io/library/alpine:3.20 wget -q -O /dev/null http://example.com && echo "red ok"
 podman run --rm docker.io/library/alpine:3.20 wget -q -O /dev/null http://example.com && echo "red por defecto ok"
 podman rm -f -t 0 keep; echo "exit: $?"
+sudo podman run --rm docker.io/library/alpine:3.20 cat /proc/self/attr/current

@@ -10,6 +10,9 @@ profile podman /usr/bin/podman flags=(attach_disconnected) {
   userns,
   @{exec_path} mr,
 
+  # crun keeps its own profile, as it did when this one was unconfined
+  /usr/bin/crun pix,
+
   /usr/bin/pasta Cx -> pasta,
 
   profile pasta flags=(attach_disconnected) {

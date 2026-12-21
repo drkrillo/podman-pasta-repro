@@ -8,6 +8,9 @@ if [ "${2:-}" = runner ]; then
   source "$here/lib.sh"
   sudo apt-get update -qq
   pristine_profiles
+  # The runner's sudo keeps XDG_RUNTIME_DIR, so "sudo podman" would put root-owned
+  # files in the user's runtime directory. A normal Ubuntu sudo drops it.
+  unset XDG_RUNTIME_DIR
 fi
 set +u
 export USER=${USER:-$(id -un)}

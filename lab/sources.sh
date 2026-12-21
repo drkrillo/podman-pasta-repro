@@ -14,9 +14,14 @@ c 'grep -n exec_path apparmor/profiles/apparmor.d/abstractions/base'
 endg
 
 group "Kernel: exec from a profile in unconfined mode"
-c 'git clone -q --depth 1 --filter=blob:none --sparse https://github.com/torvalds/linux.git && git -C linux sparse-checkout set security/apparmor && git -C linux log -1 --format="%h %cd" --date=short'
+c 'git clone -q --depth 1 --filter=blob:none --sparse https://github.com/torvalds/linux.git && git -C linux sparse-checkout set security/apparmor kernel Documentation/admin-guide/sysctl && git -C linux log -1 --format="%h %cd" --date=short'
 c "awk '/^static struct aa_label \\*profile_transition/,/^}/' linux/security/apparmor/domain.c | head -90"
 c 'grep -n "profile_unconfined" linux/security/apparmor/include/policy.h linux/security/apparmor/domain.c | head'
+endg
+
+group "Kernel: audit records in the kernel log are rate limited"
+c "awk '/^static void kauditd_printk_skb/,/^}/' linux/kernel/audit.c"
+c 'grep -n -A8 "^printk_ratelimit$" linux/Documentation/admin-guide/sysctl/kernel.rst'
 endg
 
 group "pasta: when its namespace goes away"

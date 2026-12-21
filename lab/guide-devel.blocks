@@ -43,6 +43,9 @@ profile podman /usr/bin/podman flags=(attach_disconnected) {
   userns,
   @{exec_path} mr,
 
+  # crun keeps its own profile, as it did when this one was unconfined
+  /usr/bin/crun pix,
+
   /usr/bin/pasta Cx -> pasta,
 
   profile pasta flags=(attach_disconnected) {
@@ -114,3 +117,4 @@ ps -eo label,comm | grep pasta
 podman run --rm --network labnet docker.io/library/alpine:3.20 wget -q -O /dev/null http://example.com && echo "red ok"
 podman run --rm docker.io/library/alpine:3.20 wget -q -O /dev/null http://example.com && echo "red por defecto ok"
 podman rm -f -t 0 keep; echo "exit: $?"
+sudo podman run --rm docker.io/library/alpine:3.20 cat /proc/self/attr/current
