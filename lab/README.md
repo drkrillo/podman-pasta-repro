@@ -6,8 +6,8 @@ The workflow `.github/workflows/lab-apparmor.yml` runs on pushes to `lab/**` bra
 | Job | What it does |
 |---|---|
 | `facts` | Versions, AppArmor setup, the profiles involved, process labels, and a mini lab that reproduces the bug with a copy of `sleep`. |
-| `scenario` | The same tests under four policies: `baseline` (as shipped), `workaround` (rule in pasta's profile, as in actions/runner-images#15184), `fix-main` (child profile in `/etc/apparmor.d/podman`, as proposed in Debian #1100135) and `fix-local` (the same child profile in `local/podman`). |
-| `package` | Rebuilds Ubuntu's `apparmor` source package with the child profile, then installs and tests it. |
+| `scenario` | The same tests under several policies: `baseline` (as shipped), `workaround` (rule in pasta's profile, as in actions/runner-images#15184), `fix-local` (the child profile proposed in Debian #1100135, in `local/podman`), and variants where podman's profile uses `default_allow` or `allow all,` instead of `unconfined`, so that its exec transition to the child profile applies. |
+| `package` | Rebuilds Ubuntu's `apparmor` source package with the `default_allow` variants, then installs and tests them. |
 | `upstream` | Where the podman profile comes from upstream, related merge requests, Ubuntu series and archive versions. |
 | `multipass` | The same checks inside fresh Ubuntu VMs. |
 

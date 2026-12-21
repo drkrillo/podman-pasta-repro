@@ -1,0 +1,12 @@
+  /usr/bin/pasta Cx -> pasta,
+
+  profile pasta flags=(attach_disconnected) {
+    /usr/bin/pasta r,
+
+    signal (receive) set=("term") peer=podman,
+
+    include if exists <abstractions/pasta>
+
+    /tmp/**				rw,
+    owner @{HOME}/**			w,
+  }

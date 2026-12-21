@@ -14,9 +14,11 @@ c 'pasta --version | head -3'
 c 'ls -l /usr/bin/pasta* /usr/bin/passt*'
 c 'grep -m1 -o -w avx2 /proc/cpuinfo || echo "no avx2"'
 c 'id; grep "^$USER:" /etc/subuid /etc/subgid'
+c 'kill -TERM 1'
 endg
 
 group "podman info"
+c "podman info --format '{{.Host.RootlessNetworkCmd}}'"
 podman info --format json > /tmp/info.json
 c "python3 $LAB_DIR/podinfo.py /tmp/info.json"
 endg
@@ -44,6 +46,8 @@ c 'ls /etc/apparmor.d | wc -l'
 c 'grep -l "flags=(unconfined)" /etc/apparmor.d/* 2>/dev/null | wc -l'
 c 'grep -l "flags=(unconfined)" /etc/apparmor.d/* 2>/dev/null | head -30'
 c 'grep -rln "pasta" /etc/apparmor.d/'
+c 'grep -n include /etc/apparmor.d/abstractions/pasta /etc/apparmor.d/abstractions/passt'
+c 'grep -n signal /etc/apparmor.d/abstractions/base'
 c 'grep -rn "peer=" /etc/apparmor.d/usr.bin.pasta /etc/apparmor.d/abstractions/pasta /etc/apparmor.d/abstractions/passt 2>/dev/null'
 c 'dpkg --verify passt apparmor; echo "verify rc=$?"'
 c "dpkg-query -W -f='\${Conffiles}\n' passt apparmor | grep -E 'pasta|podman'"
@@ -58,6 +62,10 @@ endg
 
 group "User namespaces and labels"
 m=$(klog_mark)
+c 'unshare --user id'
+c 'unshare --user cat /proc/self/attr/current'
+c 'unshare --user --map-root-user id'
+c 'unshare --user --map-root-user --net ip -brief link'
 c 'unshare -Ur cat /proc/self/attr/current'
 c 'unshare -Ur id'
 c 'unshare -Urn ip link add lab0 type dummy && echo created'
@@ -81,6 +89,19 @@ c "sudo aa-status | sed -n '/processes are in enforce mode/,\$p' | head -40"
 c "podman run -d --name solo $IMG sleep 600"
 echo '--- after a container on the default network:'
 show_pasta
+c 'pgrep -a pasta'
+c 'podman unshare --rootless-netns ip -brief addr'
+c 'ps -u "$USER" -o pid,ppid,label,comm'
+klog_since "$m"
+endg
+
+group "The bug from the guide (E1-E3)"
+m=$(klog_mark)
+c 'podman rm -f keep solo'
+c 'pgrep -a pasta'
+c "sudo dmesg | grep 'apparmor=\"DENIED\"' | tail -n 1"
+c 'podman unshare --rootless-netns true; echo "exit: $?"'
+c 'pgrep -a pasta'
 klog_since "$m"
 endg
 

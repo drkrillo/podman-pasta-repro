@@ -25,7 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-26.04, ubuntu-26.04-arm]
-        scenario: [baseline, workaround, fix-main, fix-local]
+        scenario: [baseline, workaround, fix-local, da-only, fix-da, fix-da-full, fix-allowall]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -37,13 +37,19 @@ jobs:
         run: bash lab/scenario.sh "$SCENARIO"
 
   package:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [fix-da, fix-da-full]
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     steps:
       - name: Get the lab scripts
         run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" .
       - name: Rebuild apparmor with the child profile
-        run: bash lab/package.sh
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: bash lab/package.sh "$VARIANT"
 
   upstream:
     runs-on: ubuntu-26.04

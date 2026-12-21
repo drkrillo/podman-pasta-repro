@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs inside a fresh Ubuntu VM (Multipass): the same steps the guide asks for.
+# Runs inside a fresh Ubuntu VM (Multipass): the bug with the stock profiles,
+# then the two default_allow variants of the child profile.
 source "$(dirname "$0")/lib.sh"
 : > "$OUT"
 
@@ -10,26 +11,38 @@ c "dpkg-query -W -f='\${Package} \${Version}\n' apparmor passt podman"
 c 'sysctl kernel.apparmor_restrict_unprivileged_userns kernel.apparmor_restrict_unprivileged_unconfined'
 c "sudo aa-status | grep -E 'podman|pasta|passt|unprivileged_userns'"
 c 'grep -m1 -o -w avx2 /proc/cpuinfo || echo "no avx2"'
-endg
-
-group "VM: the bug"
 c "podman pull -q $IMG"
-m=$(klog_mark)
-if c 'podman unshare --rootless-netns true'; then record V1-unshare PASS 'stock profiles'; else record V1-unshare FAIL 'stock profiles'; fi
-klog_since "$m"
+sudo cp /etc/apparmor.d/podman /root/podman.orig
 endg
 
-group "VM: the child profile in local/podman"
-c "sudo bash $LAB_DIR/apply.sh fix-local"
+check() {
+  local tag=$1 m
+  m=$(klog_mark)
+  if c 'podman unshare --rootless-netns true'; then record "$tag-unshare" PASS 'exit 0'; else record "$tag-unshare" FAIL 'non-zero exit'; fi
+  c 'podman network exists labnet || podman network create labnet'
+  c "podman run -d --name keep --network labnet $IMG sleep 600"
+  show_pasta
+  record "$tag-label" INFO "pasta: $(for p in $(pasta_pids); do cat /proc/$p/attr/current; done | sort -u | tr '\n' ' ')"
+  if c "podman run --rm --network labnet $IMG wget -q -O /dev/null http://example.com"; then record "$tag-egress" PASS 'bridge egress'; else record "$tag-egress" FAIL 'bridge egress'; fi
+  if c "podman run --rm $IMG wget -q -O /dev/null http://example.com"; then record "$tag-pasta-net" PASS 'default network'; else record "$tag-pasta-net" FAIL 'default network'; fi
+  if c 'podman rm -f -t 0 keep'; then record "$tag-teardown" PASS 'bridge teardown'; else record "$tag-teardown" FAIL 'bridge teardown'; fi
+  klog_since "$m"
+}
+
+group "VM: stock profiles"
+check V1
+endg
+
+group "VM: default_allow + Stefano's child profile"
+c "sudo bash $LAB_DIR/apply.sh fix-da"
 c "sudo aa-status | grep -E 'podman|pasta'"
-m=$(klog_mark)
-if c 'podman unshare --rootless-netns true'; then record V2-unshare PASS 'with the child profile'; else record V2-unshare FAIL 'with the child profile'; fi
-c 'podman network create labnet'
-c "podman run -d --name keep --network labnet $IMG sleep 600"
-show_pasta
-if c "podman run --rm --network labnet $IMG wget -q -O /dev/null http://example.com"; then record V3-egress PASS 'bridge egress'; else record V3-egress FAIL 'bridge egress'; fi
-if c 'podman rm -f keep'; then record V4-teardown PASS 'bridge teardown'; else record V4-teardown FAIL 'bridge teardown'; fi
-klog_since "$m"
+check V2
+endg
+
+group "VM: default_allow + the full child profile"
+sudo cp /root/podman.orig /etc/apparmor.d/podman
+c "sudo bash $LAB_DIR/apply.sh fix-da-full"
+check V3
 endg
 
 summary "vm on $(uname -m)"

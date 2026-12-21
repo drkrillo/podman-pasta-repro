@@ -56,6 +56,8 @@ m=$(klog_mark)
 start_keep
 c "ps -eo pid,ppid,user,label,args | grep -E '[p]asta|[c]onmon|[p]odman' | cut -c1-220"
 if [ -n "$P" ]; then record T2-label INFO "pasta label: $(cat /proc/$P/attr/current 2>&1)"; fi
+c 'ps -u "$USER" -o pid,ppid,label,comm'
+c "sudo aa-status --json | python3 -c 'import json,sys; print({k: v for k, v in json.load(sys.stdin)[\"profiles\"].items() if \"podman\" in k or \"pasta\" in k})'"
 if c "podman run --rm --network labnet $IMG wget -q -O /dev/null http://example.com"; then
   record T2-egress PASS 'bridge network reaches the internet through pasta'
 else

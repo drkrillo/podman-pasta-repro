@@ -3,6 +3,9 @@
 # Ubuntu patch is prepared, and check the rebuilt package on the runner.
 source "$(dirname "$0")/lib.sh"
 : > "$OUT"
+VARIANT=${1:-fix-da}
+SNIP=podman-pasta-child.snippet
+[ "$VARIANT" = fix-da-full ] && SNIP=podman-pasta-child-full.snippet
 export DEBFULLNAME='Lab Test' DEBEMAIL='lab@example.invalid'
 export QUILT_PATCHES=debian/patches QUILT_REFRESH_ARGS='-p ab --no-timestamps --no-index'
 W="$RUNNER_TEMP/pkg"
@@ -45,28 +48,31 @@ endg
 
 group "Patch with quilt"
 c 'quilt push -a | tail -3'
-c 'quilt new lp2154379-podman-pasta-child-profile.patch'
+c 'quilt new ubuntu/lp2154379-podman-pasta-child-profile.patch'
 c 'quilt add profiles/apparmor.d/podman'
-c "python3 $LAB_DIR/insert-snippet.py profiles/apparmor.d/podman podman $LAB_DIR/podman-pasta-child.snippet"
+c "sed -i 's/flags=(unconfined)/flags=(default_allow)/' profiles/apparmor.d/podman"
+c "python3 $LAB_DIR/insert-snippet.py profiles/apparmor.d/podman podman $LAB_DIR/$SNIP"
 c 'quilt diff'
+c 'apparmor_parser -Q -K profiles/apparmor.d/podman && echo "the profile parses"'
 c 'quilt refresh'
-quilt header -r <<'EOF'
+quilt header -r <<'HDR'
 Description: run pasta in a child profile of podman
  Since podman got its own profile, the SIGTERM it sends to pasta when it
- tears down a rootless network namespace comes from the label "podman",
- and pasta's profile refuses it. Run pasta in a child profile of podman
- that accepts SIGTERM from podman, as suggested by the pasta maintainer.
+ tears down a rootless network namespace carries the label "podman", and
+ pasta's profile refuses it. Run pasta in a child profile of podman that
+ accepts SIGTERM from podman. The podman profile moves from unconfined to
+ default_allow mode, because unconfined mode ignores exec transitions.
 Author: Lab Test <lab@example.invalid>
 Bug-Ubuntu: https://bugs.launchpad.net/ubuntu/+source/passt/+bug/2154379
 Bug-Debian: https://bugs.debian.org/1100135
 Forwarded: no
-Last-Update: 2026-12-18
+Last-Update: 2026-12-21
 ---
-EOF
+HDR
 c 'quilt header'
 c 'quilt pop -a | tail -2'
 c 'tail -3 debian/patches/series'
-c 'cat debian/patches/lp2154379-podman-pasta-child-profile.patch'
+c 'cat debian/patches/ubuntu/lp2154379-podman-pasta-child-profile.patch'
 endg
 
 group "Changelog"
@@ -85,7 +91,7 @@ print(v[:m.start()] + str(int(m.group(1)) + 1) if m and re.search(r'(ubuntu\\d+\
 " "$LATEST")
 echo "source version: $OLD  newest in $CODENAME: $LATEST"
 echo "old version: $OLD  new version: $NEW  series: $CODENAME"
-c "dch -v '$NEW' -D '$CODENAME' --force-distribution 'd/p/lp2154379-podman-pasta-child-profile.patch: run pasta in a child profile of podman that accepts SIGTERM from it, so podman can tear down rootless network namespaces again (LP: #2154379)'"
+c "dch -v '$NEW' -D '$CODENAME' --force-distribution 'd/p/u/lp2154379-podman-pasta-child-profile.patch: run pasta in a child profile of podman that accepts SIGTERM from it, so podman can tear down rootless network namespaces again (LP: #2154379)'"
 c 'head -12 debian/changelog'
 endg
 
@@ -129,14 +135,17 @@ if c 'podman unshare --rootless-netns true'; then record P1-unshare PASS 'exit 0
 c 'podman network create labnet'
 c "podman run -d --name keep --network labnet $IMG sleep 600"
 show_pasta
-if c 'podman rm -f keep'; then record P2-teardown PASS 'bridge teardown'; else record P2-teardown FAIL 'bridge teardown'; fi
+record P2-label INFO "pasta: $(for p in $(pasta_pids); do cat /proc/$p/attr/current; done | sort -u | tr '\n' ' ')"
+if c "podman run --rm --network labnet $IMG wget -q -O /dev/null http://example.com"; then record P3-egress PASS 'bridge egress'; else record P3-egress FAIL 'bridge egress'; fi
+if c "podman run --rm $IMG wget -q -O /dev/null http://example.com"; then record P4-pasta-net PASS 'default network'; else record P4-pasta-net FAIL 'default network'; fi
+if c 'podman rm -f -t 0 keep'; then record P5-teardown PASS 'bridge teardown'; else record P5-teardown FAIL 'bridge teardown'; fi
 klog_since "$m"
 endg
 
 group "Artifacts for the guide"
 mkdir -p "$RUNNER_TEMP/out"
-cp ../lp2154379.debdiff debian/patches/lp2154379-podman-pasta-child-profile.patch "$RUNNER_TEMP/out/" 2>/dev/null
+cp ../lp2154379.debdiff debian/patches/ubuntu/lp2154379-podman-pasta-child-profile.patch "$RUNNER_TEMP/out/" 2>/dev/null
 c "ls -la $RUNNER_TEMP/out"
 endg
 
-summary "package on $(uname -m)"
+summary "package ($VARIANT) on $(uname -m)"
